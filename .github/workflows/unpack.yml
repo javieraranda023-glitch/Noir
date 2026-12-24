@@ -18,8 +18,8 @@ jobs:
           java-version: '17'
 
       - name: Instalar Android SDK
-  uses: android-actions/setup-android@v3
-  with:
+        uses: android-actions/setup-android@v3
+        with:
     accept-android-sdk-licenses: true
 
       - name: Instalar herramientas
