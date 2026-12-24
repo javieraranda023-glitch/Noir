@@ -3,9 +3,6 @@ name: Build NOIR APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -24,44 +21,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | sdkmanager --licenses || true
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extract NOIR project
-        id: project
+      - name: Extract project
         run: |
           mkdir -p temp
-          ARCHIVE=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
-          if [ -z "$ARCHIVE" ]; then
-            echo "No ZIP project found"
-            exit 1
-          fi
+          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          test -n "$ARCHIVE"
           unzip -q "$ARCHIVE" -d temp
-          PROJECT=$(find temp -type f -name 'settings.gradle*' -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT" ]; then
-            echo "Gradle project not found in ZIP"
-            exit 1
-          fi
-          echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
+          PROJECT=$(find temp -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+          test -n "$PROJECT"
+          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build NOIR APK
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle --no-daemon assembleDebug
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
 
-      - name: Upload NOIR APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NOIR-APK
-          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
